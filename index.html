@@ -3407,10 +3407,12 @@ ${detail}
 • Facebook: ${linkFb}
 • Telegram: ${linkTg}`;
 
+            notifyTelegramAdminBrief(briefObj, formattedBrief);
+
             document.getElementById('brief-result-text').textContent = formattedBrief;
             document.getElementById('brief-output-box').classList.remove('hidden');
 
-            copyTextToClipboard(formattedBrief, 'ส่งบรีฟให้แอดมิน & คัดลอกข้อความเรียบร้อยแล้ว!');
+            copyTextToClipboard(formattedBrief, 'ส่งบรีฟให้แอดมิน & แจ้งเตือนเข้า Telegram เรียบร้อยแล้ว!');
         }
 
         function handleBriefFileAttach(inputEl, targetInputId, labelName) {
@@ -3834,7 +3836,7 @@ ${detail}
         // --- Telegram Admin Top-up Notification & Instant Approval Bridge ---
         const defaultTelegramSettings = {
             botToken: '9186534449:AAErMRqBIa-mr68ijr9AQOX3YjGYIVLqUm4',
-            chatId: '',
+            chatId: '8225065569',
             gasWebAppUrl: ''
         };
 
@@ -3846,7 +3848,8 @@ ${detail}
                     return {
                         ...defaultTelegramSettings,
                         ...parsed,
-                        botToken: parsed.botToken || defaultTelegramSettings.botToken
+                        botToken: parsed.botToken || defaultTelegramSettings.botToken,
+                        chatId: parsed.chatId || defaultTelegramSettings.chatId
                     };
                 }
             } catch (e) {}
@@ -3965,6 +3968,39 @@ ${detail}
             const u8arr = new Uint8Array(n);
             while (n--) u8arr[n] = bstr.charCodeAt(n);
             return new Blob([u8arr], { type: mime });
+        }
+
+        async function notifyTelegramAdminBrief(briefObj, formattedBriefText) {
+            const { botToken, chatId, gasWebAppUrl } = telegramAdminSettings;
+
+            if (gasWebAppUrl) {
+                fetch(gasWebAppUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'saveBrief',
+                        data: briefObj
+                    })
+                }).catch(() => {});
+            }
+
+            if (!botToken || !chatId) return;
+
+            const tgMessage = `📩 แจ้งเตือนใบส่งบรีฟใหม่!\n🕒 เวลา: ${briefObj.submittedAt}\n\n${formattedBriefText}`;
+
+            try {
+                await fetch(`https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: chatId,
+                        text: tgMessage
+                    })
+                });
+            } catch (err) {
+                console.warn('Telegram brief notification error:', err);
+            }
         }
 
         async function notifyTelegramAdminTopupSlip(slipObj) {
